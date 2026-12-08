@@ -12,30 +12,27 @@ two open-source projects, tested in simulation on a PC, and then tried on exactl
 A mistake can leave the head unit needing service tools. Do not reuse on another
 firmware version without redoing the checks in `docs/03-verification.md`.
 
-## Status (2026-11-27)
+## Status (2026-12-08)
 
 | Part | What | State |
 |---|---|---|
 | Dumps | Read-only SD cards that copy firmware files off the unit | Done, 4 cards, all ran on the car |
-| A | Turn data (arrow, distance, street) from Android Auto to cluster and HUD | **Closed at street name + distance on the HUD.** 0.1 to 0.5 ran on the car; the HUD arrow is a picture stream that only the factory navigation fills, and 0.5 showed it cannot be fed through existing services. Current card: 0.7.1 (everyday version + read-only recorders for Part B) |
-| B | The phone's live map in the cluster | Planned, B1 done, stopped at B2. Both halves now exist in public source (Android Auto hook: fifthBro; renderer on P2869: Touarego). Plan and stages in `docs/06-part-b-map.md` |
+| A | Turn data (arrow, distance, street) from Android Auto to cluster and HUD | **HUD: street name, distance and a turn arrow per manoeuvre work** (2026-12-08). Needs three pieces: plugin 0.8, the hook in the navigation program (`VW_AA_NavHook`, CrEaK's `dog.so`) and one config line (`VW_AA_HudArrows`). Plugin 0.8.1 (arrow no longer disappears far from a turn, less redrawing) is written, not yet driven. See `docs/08-hud-arrow.md` |
+| B | The phone's live map in the cluster | **Blocked at the first on-car step.** With fifthBro's hook library preloaded into `gal`, Android Auto did not connect and the hook wrote no log. A step card (A/B/C) to find the failing part is built, results outstanding. See `docs/06-part-b-map.md` |
 
 ## For another developer
 
-`HANDOFF.md` gathers everything in one page for someone continuing the live-map work
-(the Touarego author, fifthBro's project, or a coder): the car, the shop patch to watch
-for, what works, why there is no arrow, the plan, and what the owner can share.
+`HANDOFF.md` gathers everything in one page: the car, the shop patch to watch for, what
+works, how the HUD arrow was solved, where the live map is stuck, and what the owner can share.
 
 ## Next steps
 
-1. Plugin 0.7.1 is installed and is the everyday version (street name + distance on the HUD).
-2. Part B is stopped at stage B2 from the assistant's side (see `docs/06-part-b-map.md`,
-   "Status 2026-11-27"). To continue: take the recorded material to the Touarego /
-   fifthBro projects, or build the Android Auto hook by hand from fifthBro's source.
-3. Optional plugin-only idea, untested: ask the display manager about the HUD display's
-   layers (the cluster shows the factory arrow picture as layer 103 above the map, 33).
-
-Why there is no HUD arrow: `docs/05-test-log.md`, "Arrow investigation".
+1. Build plugin 0.8.1, drive it: arrow stable from the first announcement? Still blinking
+   every 2 s? Arrow on "continue" stretches?
+2. Live map: run the `VW_AA_GalHook_v3_steps` card one step per run (A dummy setting,
+   B library loaded but passive, C hook active) and note at which step Android Auto stops
+   connecting.
+3. Later: a real "phone disconnected / route ended" signal instead of the 90 s timeout.
 
 ## Layout
 
@@ -48,6 +45,7 @@ Why there is no HUD arrow: `docs/05-test-log.md`, "Arrow investigation".
 | `docs/05-test-log.md` | On-car results, real Android Auto events, the open arrow problem |
 | `docs/06-part-b-map.md` | Plan for the live map |
 | `docs/07-how-to.md` | Making a card, running it, converting the HMI image, building the plugin |
+| `docs/08-hud-arrow.md` | The HUD arrow: hook in the navigation program, plugin follow mode, the config change |
 | `dump-cards/` | Scripts of the four dump cards |
 | `plugin/` | Plugin source, installer, PC test harness, built jars |
 | `logs/` | Install log and plugin logs of the drives, one file per plugin version / test |
@@ -70,6 +68,8 @@ Why there is no HUD arrow: `docs/05-test-log.md`, "Arrow investigation".
 - **fifthBro**, [mh2p-cluster](https://github.com/fifthBro/mh2p-cluster) and the Audi fork
   [CrEaK/mh2p-cluster](https://github.com/CrEaK/mh2p-cluster) (CC BY-NC-SA 4.0): Android Auto
   event meanings and the event-to-arrow rules; the map hook that Part B would use.
+  CrEaK's navigation hook (`komo_hook.c` / `dog.so`, `addneeded`; GPL-3.0-or-later, beta5 / beta6,
+  Nov / Dec 2026) is what makes the HUD arrow possible; it is used unmodified.
 - **LawPaul**, [MH2p SD ModKit](https://github.com/LawPaul/MH2p_SD_ModKit) (CC BY-NC-SA 4.0):
   the SD card update mechanism.
 - **luka-dev**, [jxe2jar](https://github.com/luka-dev/jxe2jar): converting the HMI image.

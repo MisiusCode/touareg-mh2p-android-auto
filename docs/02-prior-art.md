@@ -88,3 +88,10 @@ for Škoda MIB2.5, not MH2p. Not applicable.
 | Touarego (touareg-freunde.de thread 30309, 2026-11-02) | Community beta for **MH2p_ER_VWG36_P2869**: Apple Maps / Google Maps in the cluster over wired CarPlay, full-screen CarPlay. Based on a78c7 + fifthBro + ModKit. No HUD arrows, no Android Auto. Installer requires exact stock files and installs the ModKit startup wrapper and bundle 97. | Proof that the renderer side works on this firmware; `cl.conf` for the EU cluster; sources in its `QUELLEN_UND_BUILD.zip`. **Not to be installed on this car** (shop wrapper, bundle 97 in use, CarPlay only). |
 | [CrEaK/mh2p-cluster](https://github.com/CrEaK/mh2p-cluster) | Audi e-tron P2873: Google Maps from Android Auto seen in the virtual cockpit. | Closest precedent for the hook on a non-Porsche build. |
 
+## State of the field on 2026-12-08
+
+| Project | What changed | Relevance here |
+|---|---|---|
+| [CrEaK/mh2p-cluster](https://github.com/CrEaK/mh2p-cluster) beta5 (29 Nov), beta6 (7 Dec), read at commit `23daab3` | **Phone arrows on the HUD solved for Audi**: a hook inside the navigation program (`komo_hook.c` -> `dog.so`, loaded as an extra dependency of `libwatchdog.so` by the helper `addneeded`) makes `KomoViewService` show its follow scene while `/tmp/komo_follow` exists. Knows two `navStartup` builds (P2711, P2873). Licence of these files: GPL-3.0-or-later. | Used unmodified on this car: the Touareg's `navStartup` is the same build as the "P2873" entry. See `08-hud-arrow.md`. |
+| [fifthBro/mh2p-cluster](https://github.com/fifthBro/mh2p-cluster) | The released v1105 `gal_cluster.so` reads the VIN and writes seal files to `/mnt/persist_new`; the older v0034 build does not. | v0034 was the one tried for Part B (`06-part-b-map.md`). |
+| [a78c7/touareg-cn-carplay-mods](https://github.com/a78c7/touareg-cn-carplay-mods) | Documents further shop "hidden stake" variants (`/eso/hmi/lsd/.j`, `del` / `shadow`) and ships `VW_ShopAudit` / `VW_ShopBypassA`. | None of those variants is in this car's dump. Do not run the bypass tools unmodified here. |

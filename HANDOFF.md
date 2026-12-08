@@ -46,37 +46,43 @@ own startup wrapper / bundle 97, will refuse or will fight this patch. Touarego'
 the ModKit hook both fall in this group. This car needs an approach that leaves the existing
 wrapper alone. All cards in this repo deliberately skip the ModKit startup hook for that reason.
 
-## 3. What works today
+## 3. What works today (2026-12-08)
 
-Plugin `VWAndroidAutoNav` 0.7.1 (this repo, `plugin/`), an HMI add-on jar (bundle 97):
+With Android Auto guiding, the HUD shows **street name, distance and a turn arrow per
+manoeuvre**. Three pieces, all installed by SD cards that skip the ModKit startup hook:
 
-- Android Auto turn-by-turn **street name and distance** on the HUD, from the phone.
-- Suppresses the "navigation on mobile device is active" message.
-- Does **not** produce a turn arrow (see below).
+- Plugin `VWAndroidAutoNav` 0.8 (this repo, `plugin/`), an HMI add-on jar (bundle 97): street
+  and distance through the cluster navigation data, suppresses the "navigation on mobile
+  device is active" message, and since 0.8 drives the HUD picture ("follow mode").
+- `VW_AA_NavHook`: CrEaK's `dog.so` loaded into `navStartup` as an extra dependency of
+  `libwatchdog.so`. It lets the picture service show its follow scene without a factory route.
+- `VW_AA_HudArrows`: one line of `application_configuration.json` so the VW HUD's follow
+  scene uses a template and the Audi arrow pictures that are on the unit anyway.
 
-It is installed through an SD card that skips the ModKit startup hook; see `plugin/installer/`.
+Details, addresses and logs: `docs/08-hud-arrow.md`.
 
-## 4. What does NOT work, and why (the arrow)
+## 4. The arrow: what did not work, what did
 
 Measured over several drives (`docs/05-test-log.md`):
 
 - The phone's manoeuvre, written to the cluster navigation lists (751/838) and to
   `ASLNavBAPAPI` exactly as the factory navigation does, produces street + distance but no arrow.
-- The HUD/cluster **arrow is a drawn picture**, not data. On this car:
-  - `videoencoderservice.json` has one encoder block `HUD` (`/dev/mlb/isoTX1`) and one `CLUSTER`
-    (`/dev/mlb/isoTX2`) — both are video streams the head unit encodes.
-  - On the cluster display (id 4), the factory map is layer **33**. At every manoeuvre a layer
-    **103** is stacked on top and removed afterwards (18 times in a 53-min factory-nav drive),
-    in lockstep with the HUD KOMO view switching to "manoeuvre view" (type 1) / "route info"
-    (type 2). So 103 is the manoeuvre picture.
-  - The picture service (`DSIKOMOView`, instances 0 cluster / 1 HUD) answers only view-style
-    changes; it ignores a manoeuvre offered to it while Android Auto (not factory nav) is guiding.
-- With Android Auto guidance running, the owner confirms **no arrow on any screen** (HUD,
-  cluster map view, cluster navigation view). Layer 103 never appeared for Android Auto.
+- The HUD/cluster **arrow is a drawn picture**, not data: `videoencoderservice.json` has one
+  encoder block `HUD` (`/dev/mlb/isoTX1`) and one `CLUSTER` (`/dev/mlb/isoTX2`); on the cluster
+  display (id 4) the factory map is layer **33** and a layer **103** is stacked on top at
+  every manoeuvre.
+- The picture service (`DSIKOMOView`, instances 0 cluster / 1 HUD) accepts a manoeuvre from
+  the HMI side but shows nothing while the factory navigation is not guiding.
+- **Solution (CrEaK, Nov 2026):** hook `ce_dev::KomoViewService::setRouteInfo` inside
+  `navStartup` so the follow scene is shown on request. This car's `navStartup`
+  (`MIB2P_MAIN_21_26_3`, 47,923,536 bytes) is identical in the relevant tables to the Audi
+  build the hook calls "P2873"; it ran here unmodified on 2026-12-08.
+- VW-specific extra: the VW HUD style's follow scene is one fixed picture (a straight
+  arrow). `VW_AA_HudArrows` switches it to the template + arrow-folder form.
 
-Conclusion: an Android-Auto arrow needs a drawn picture onto the HUD/cluster display, i.e. the
-same rendering path as the live map (Part B), not more list data. No one has phone arrows on a
-European MH2p HUD yet.
+Still open: the cluster's own manoeuvre view (marker `vwaa_box`, untested), the stock
+intersection-map picture (needs factory route geometry, not feedable from the phone), a
+disconnect signal (today: 90 s timeout).
 
 ## 5. The live-map plan and what was verified against this car
 
@@ -94,9 +100,9 @@ Checked against this car's own files (from the dumps):
   its receiver side needs.
 - `cl_render` (from Touarego) needs only `libscreen`, `libEGL`, `libGLESv2`, `libz`, `libm`, `libc`.
 - `gal` is started by `smartphone_integrator` from `/run/enforcer/eso/bin/apps`, 2 setup + 2
-  runtime retries. **Open question:** whether that sandbox accepts a replacement/wrapper for
-  `gal`, or whether the `LD_PRELOAD` entry has to go in the `gal` child's `envs` in
-  `smartphone_integrator.json` on `/dev/fs0p1` (what Touarego does for CarPlay).
+  runtime retries. The `LD_PRELOAD` route through the `gal` child's `envs` in
+  `smartphone_integrator.json` on `/dev/fs0p1` was chosen (what Touarego does for CarPlay);
+  see section 7 for the result.
 - Cluster map is layer 33; a new map layer stacks above it the way 103 does.
 - Free space: `/mnt/app` 943 MB free, `/mnt/ota` 8.1 GB free. Plenty.
 
@@ -112,15 +118,23 @@ Checked against this car's own files (from the dumps):
 - Note that firmware binaries and the owner's private/licence partition are **not** in this
   public repo; they can be sent directly to a developer on request.
 
-## 7. How to reach a working map (for whoever continues)
+## 7. Where the live map stands
 
-1. Confirm the `gal` load method on P2869 with the shop patch in place (sandbox vs. config
-   `envs`), without disturbing the existing `servicemgrmibhigh` wrapper.
-2. Build the receiver hook (fifthBro source) and the renderer (Touarego source) for QNX armv7.
-3. Bring the phone stream into `/cluster_h264_shm`; render it as a layer above 33 on display 4.
-4. Hand the cluster map slot back to the factory map on disconnect.
-5. Test one change per SD card, each with a rollback card prepared first; never touch the boot
-   chain. The car retries Android Auto only twice, so a bad test shows as "Android Auto won't
-   start" until rollback.
+- Tried (early Dec 2026): fifthBro's released `gal_cluster.so` (the v0034 build; the newer
+  v1105 binary was rejected because it reads the VIN and writes seal files to
+  `/mnt/persist_new`), loaded with `LD_PRELOAD` in the `gal` child's `envs` in
+  `smartphone_integrator.json`. The stock `mirrorlink` child already uses `LD_PRELOAD` there,
+  so the mechanism itself is stock. The hook's layout assumptions (`MessageRouter` endpoint
+  table, vtable slots, `shared_ptr` callback) were compared with this car's
+  `libautoreceiver.so` and match.
+- Result on the car: Android Auto did not connect, and the hook left no log anywhere.
+  Unknown which of three things failed: the launcher rejecting the changed entry, `gal` not
+  starting with the library, or the phone refusing the extra display. Rolled back.
+- Next: the step card `VW_AA_GalHook_v3_steps` (A: dummy `envs` entry, B: library loaded with
+  `GAL_CLUSTER_MERGE=0`, C: hook active). Not yet run to a result.
+- After that, still to do: the renderer (`cl_render` from a78c7 / Touarego reads the same
+  `/cluster_h264_shm` ring and binds displayable 33), who starts it without the ModKit boot
+  hook, and the plugin switching between factory map and phone map.
 
-See `docs/06-part-b-map.md` for the staged breakdown and failure modes.
+Rules that held so far: one change per SD card, a rollback card prepared first, never touch
+the boot chain or the shop's `servicemgrmibhigh` wrapper. See `docs/06-part-b-map.md`.
