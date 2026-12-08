@@ -2,6 +2,30 @@
 
 Goal: the phone's map (Google Maps, Waze) drawn in the cluster in place of the factory map.
 
+## Status 2026-12-08
+
+- B2 / B3 were tried on the car with fifthBro's **released** library (v0034 build), loaded by
+  `LD_PRELOAD` in the `gal` child's `envs` (`smartphone_integrator.json`, the `gal` entry;
+  the stock `mirrorlink` child uses `LD_PRELOAD` the same way).
+- Desk check done before: the hook's layout assumptions match this car's
+  `libautoreceiver.so` (service id at request + 0x18, endpoint table at
+  router + (service + 0x40) * 4, vtable slots +0xc / +0x14, `shared_ptr` callback).
+- The newer v1105 binary was not used: it reads the VIN and writes seal files to
+  `/mnt/persist_new`.
+- **Result: Android Auto did not connect and the hook wrote no log.** Cause unknown.
+  Rolled back.
+- Next: step card `VW_AA_GalHook_v3_steps`, one step per run: A a harmless extra `envs`
+  entry (does the launcher accept a changed entry?), B the library loaded with
+  `GAL_CLUSTER_MERGE=0` (does `gal` start with it?), C the hook active (does the phone
+  accept the extra display?). Results outstanding.
+- Not started: renderer on this unit (`cl_render` reads `/cluster_h264_shm`, binds
+  displayable 33; location of `libnvmedia`), starting it without the ModKit boot hook,
+  plugin switching between factory map and phone map.
+- The HUD arrow no longer depends on Part B (solved inside the navigation program, see
+  `08-hud-arrow.md`).
+
+The sections below are the plan and notes as written in November.
+
 ## Plan (2026-11-26)
 
 Join two published halves: fifthBro's Android Auto hook (phone -> H.264 in the shared ring

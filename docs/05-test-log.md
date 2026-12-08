@@ -182,3 +182,33 @@ no `apps/cluster` folder; `/mnt/ota/challenge.pub` present (the shop patch).
 
 Event 14 with side 0 appeared for "continue towards …" and is mapped to 11 / 0 (follow
 street) since 0.3.
+
+## Live map, first on-car try (early December 2026)
+
+Card `VW_AA_GalHook` (B2 + B3 in one): fifthBro's `gal_cluster.so` (v0034 build) preloaded
+through the `gal` child's `envs` in `smartphone_integrator.json`.
+
+- First run: the installer stopped safely before changing anything ("line files damaged").
+  Cause: the unit's `grep` rejects an empty pattern (`grep -c ''`). Replaced by `awk`.
+- Second run: entry installed. **Android Auto could not connect; no hook log anywhere.**
+  Rolled back, Android Auto worked again.
+- Follow-up card `VW_AA_GalHook_v3_steps` (A dummy `envs` entry / B library loaded, passive /
+  C hook active) built; no result recorded yet.
+
+## HUD arrow (2026-12-08)
+
+Full write-up: `08-hud-arrow.md`.
+
+- `VW_AA_NavHook` step 1 (library loaded, passive): factory navigation, cluster map and HUD
+  as before.
+- Step 2 (hook on) with plugin 0.8: HUD picture appears with Android Auto
+  (`FOLLOW: HUD view reports visible after 1 pairs`, `KOMO hud visible=true`, HUD view type 2).
+  Picture: one fixed straight arrow; street and distance change. Factory navigation unaffected.
+- `VW_AA_HudArrows`: arrows per manoeuvre, look good. Some blink or disappear; arrow, street
+  and distance stay after the route is stopped or the cable is pulled (90 s timeout; the car
+  was switched off 42 s after the last phone event in that drive).
+- Phone events in that drive: about two distance updates per second while moving, none
+  while standing; turn events 1 (depart), 3, 4, 13 (roundabout, angle 270, number 3); no
+  event with a valid flag other than 1, no `navFocus` notification.
+- Plugin 0.8.1 written in response; not yet driven. Waze not yet tried (the plugin reads
+  Android Auto's next-turn events, which do not depend on the app).

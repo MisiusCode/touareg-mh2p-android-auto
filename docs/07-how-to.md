@@ -121,3 +121,28 @@ first; the plugin flushes its log every 20 s.
 | Plugin list damaged | The stock file is on the unit as `bundles.properties.vwaa_stock` and on the card under `backup/` |
 | Unit does not reach the update at all | Service tools. Not solvable with a card |
 | Everything back to factory | Official P2869 firmware package. Removes the full-screen mod and the startup patch too; Android Auto activation afterwards is unknown |
+
+## Shell quirks of the unit's update environment
+
+Found the hard way; PC tests do not catch them.
+
+- `grep` rejects an empty pattern: no `grep -c ''`. Count lines with `awk 'END{print NR}'`.
+  Use `grep -e a -e b` instead of `'a\|b'`.
+- `mv` may be missing: fall back to copy + remove.
+- `ksh` has an alias `stop`: do not name a function `stop`.
+- No `cmp`, no `cksum`: compare files with `awk` line by line, plus the size from `ls -l`.
+- The card runs in update mode: the running system's `/tmp` is not visible from a card.
+- Unzip cards without line-ending conversion; installers check their own line files.
+
+## The mod cards (December 2026)
+
+| Mod folder | Purpose | Steps |
+|---|---|---|
+| `VW_AA_NavHook` | hook in the navigation program (HUD picture) | stock -> loaded -> hooked, one per run |
+| `VW_AA_HudArrows` | follow scene with an arrow per manoeuvre | one run |
+| `VW_AA_GalHook_v3_steps` | Android Auto hook for the live map | A -> B -> C, one per run |
+
+Each: copy the folder into `Mods` on the install card; on the rollback card add an empty
+`uninstall.txt` in the mod folder. Every script deletes `/mnt/persist_new/servicemgrmibhigh.sh`
+first (see above), checks the unit's files against what it was written for, keeps the
+original on the unit and on the card, and ends its log with `done: ...` or `abort: ...`.

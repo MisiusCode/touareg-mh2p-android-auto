@@ -177,6 +177,36 @@ and manages the stream rate; the content comes from the factory navigation below
   active context per display, on change); `vwaa_keep.log` for the lines worth keeping across
   many drives; the install card writes `Logs/partb_info.txt` (read-only file lists, df).
 
+### 0.8 and 0.8.1: follow mode (the HUD arrow)
+
+Works together with the hook in the navigation program (`08-hud-arrow.md`). `Komo` only:
+
+- Follow mode is used when the hook's switch file `/mnt/app/eso/bin/apps/cluster/komo_hook`
+  exists and no `vwaa_nofollow` marker is present (checked every 5 s).
+- While Android Auto guidance is live: write `/tmp/komo_follow` (`01` HUD only, `1` with
+  marker `vwaa_box` for the cluster view too), **then** call `setRouteInfo` on the view with a
+  pair `{first, second}`:
+  - `first`: blank route element, `destinationIndex = -1`, same `distanceToManeuver` text
+  - `second`: `routeInfoElementType = 3`, `maneuverDescriptor = { ManeuverElement(main, dir, 0) }`,
+    `trafficInfo = null`, `streetIconID = -1`, `exitIconId = -1`, distance in tenths,
+    `distanceFormat` 0 = m / 1 = km, `decimalMark` "," (null from 20 km), `distance = -1` at arrival
+- When guidance ends: remove the file, then send one blank pair (the hook looks at the file
+  inside `setRouteInfo`).
+- `GalLogs` also copies `/tmp/komo_hook.log` to `vwaa_nav_b<n>_hook.log` beside the plugin logs.
+- Log lines: `FOLLOW start`, `FOLLOW flag`, `FOLLOW pair`, `FOLLOW: HUD view reports visible
+  after N pairs`, `FOLLOW end`.
+- **0.8** sent a pair on every change of arrow, street or distance text and every 2 s.
+- **0.8.1** (written 2026-12-08, not yet driven): the picture service gets the manoeuvre
+  itself instead of the "prepare" symbols (28 -> 13, 29 -> 21, 31 -> 25), because the arrow
+  folder has no picture for those; and a pair is sent only when the arrow changes, plus every
+  2 s. The cluster text channel (lists 751 / 838, BAP) is unchanged and keeps the prepare
+  symbols. PC simulation `FollowSim`: 31 checks.
+
+Session end: the phone sends no "route ended" and nothing on unplug (never seen in any log).
+`Bridge` ends the session after `RECENT_MS` = 90 s without a turn or distance event, so arrow,
+street and distance can stay up to 90 s. A shorter value drops them at long red lights, where
+the phone is silent too.
+
 ## The "mobile device" message
 
 `QuietAndroidAuto` replaces `APIFactory.androidAutoService`. Its
@@ -203,6 +233,8 @@ Empty files in `/tmp` or in the root of a USB stick / SD card (`/fs/usb0_0`, `/f
 | `vwaa_nokomo` | 0.4 / 0.5 only: do not send to the HUD picture service, only listen |
 | `vwaa_noprobe` | 0.5+: send the plain element only, skip the try sequence |
 | `vwaa_probe` | 0.6+: run the HUD picture experiment (off by default) |
+| `vwaa_nofollow` | 0.8+: do not use the navigation hook even when its switch file exists |
+| `vwaa_box` | 0.8+: also ask for the follow picture in the cluster's manoeuvre view (untested) |
 
 ## Self-disable
 
